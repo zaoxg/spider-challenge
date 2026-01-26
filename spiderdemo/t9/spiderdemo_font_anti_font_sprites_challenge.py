@@ -1,8 +1,13 @@
 import re
 import base64
+import logging
 from io import BytesIO
 import pytesseract
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
+logger = logging.getLogger(__name__)
+logging.getLogger("PIL").setLevel(logging.WARNING)
+logging.getLogger("pytesseract").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
 pytesseract.pytesseract.tesseract_cmd = r"D:\Package\Tesseract-OCR\tesseract.exe"
 
 
@@ -25,7 +30,15 @@ def b64img2bytesio(img_base64: str) -> BytesIO:
 def img_transform(b64_img):
     img_stream = b64img2bytesio(b64_img)
     img = Image.open(img_stream)
-    s = pytesseract.image_to_string(img, config="--psm 6 digits")
+    # === 预处理 ===
+    # 转灰度
+    gray = img.convert("L")
+    # 二值化
+    binary = gray.point(lambda x: 0 if x < 150 else 255, "1")
+    # 去噪（可选）
+    binary = binary.filter(ImageFilter.MedianFilter())
+    s = pytesseract.image_to_string(binary, config="--psm 6 digits")
+    logger.debug("识别结果: %s" % s)
     return s
 
 
@@ -53,13 +66,9 @@ RESPONSE_BODY = {
 }
 
 
-def parse_response(response):
-    pass
-
-
 def parse_css_code(string):
     string = string.replace("<style>", "").replace("</style>", "").strip()
-    pattern = re.compile(r'.(class\d{4}){background-position: (-\d+)px 0;}')
+    pattern = re.compile(r'.(class\d+){background-position: (-\d+)px 0;}')
     css_codes = string.split("\n")
     r = {}
     for css_code in css_codes:
@@ -71,7 +80,7 @@ def parse_css_code(string):
 
 
 def parse_page_row(string):
-    pattern = re.compile(r'(class\d{4})')
+    pattern = re.compile(r'(class\d+)')
     string_alias_list = string.strip().split('</div>')
     r = []
     for string_alias in string_alias_list:
@@ -90,20 +99,27 @@ def parse_page_data(datas: list):
     return r
 
 
-def main():
-    ssss = img_transform(RESPONSE_BODY.get("sprite"))
+def calculate(body: dict):
+    ssss = img_transform(body.get("sprite"))
+    if set(list(ssss.strip())).__len__() != 10:
+        logger.warning("识别结果有误")
+        ssss = img_transform(body.get("sprite"))
     string_map = {k: v for k, v in enumerate(list(ssss.strip()))}
 
-    css = parse_css_code(RESPONSE_BODY.get("css_code"))
-    lines = parse_page_data(RESPONSE_BODY.get("page_data"))
+    css = parse_css_code(body.get("css_code"))
+    lines = parse_page_data(body.get("page_data"))
     nums = []
     for line in lines:
         num_str = ''.join([string_map[css.get(d)] for d in line])
         num = int(num_str)
         nums.append(num)
     sum_num = sum(nums)
-    print('%s -> %s' % (nums, sum_num))
+    logger.debug('%s -> %s' % (nums, sum_num))
     return sum_num
+
+
+def main():
+    calculate(RESPONSE_BODY)
 
 
 if __name__ == '__main__':
