@@ -1,0 +1,86 @@
+# -*- coding: utf-8 -*-
+# @Time    : 2026/1/27 13:52
+# @Author  : zhaoxiangpeng
+# @File    : font.py
+import io
+import base64
+import logging
+from fontTools.ttLib import TTFont
+from pythonspider.utils.font import b642font
+logger = logging.getLogger(__name__)
+RESPONSE_BODY = {
+    "woff": "AAEAAAAKAIAAAwAgT1MvMv8gOL8AAAEoAAAAYGNtYXC0UXfPAAABpAAAAYpnbHlmuqxwVwAAA0gAAAQCaGVhZCDYm7oAAACsAAAANmhoZWEGzQE2AAAA5AAAACRobXR4ArwAAAAAAYgAAAAabG9jYQU6BnAAAAMwAAAAGG1heHABGABFAAABCAAAACBuYW1lUGhGMAAAB0wAAAJzcG9zdCbkbFMAAAnAAAAAiAABAAAAAQAAeVuXDl8PPPUACQPoAAAAANnIUd8AAAAA5Z4GMQAU/+wCQQLZAAAACAACAAAAAAAAAAEAAAQk/qwAfgJYAAAALwIpAAEAAAAAAAAAAAAAAAAAAAACAAEAAAALADkAAwAAAAAAAgAAAAoACgAAAP8AAAAAAAAABAIqAZAABQAIAtED0wAAAMQC0QPTAAACoABEAWkAAAIABQMAAAAAAAAAAAAAEAAAAAAAAAAAAAAAUGZFZABAo5TIMQQk/qwAfgQkAVQAAAABAAAAAAAAAAAAAAAgAAAAZAAAAlgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAMAAAAcAAEAAAAAAIQAAwABAAAAHAAEAGgAAAAWABAAAwAGo5SkUqSSsxe2ObkTxWPGgsaHyDH//wAAo5SkUqSSsxe2ObkTxWPGgsaHyDH//1xuW7hbdUzxScxG8DqeOYQ5fTfYAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAoAGYAlwDtARsBXAFyAbUB7gIBAAEAFP/sADIAFAACAAA3MxUUHhQoAAACABgAAAJBAsoACgAOAAABARUhFTM1MzUjEQczESEBgP6YAWdOdHRRA/7eAsr+Jk6iokMB5Wv+hgAAAgAz//ICJgLYABwAKAAAASIGFRQXFjM2NjczFxQHBiMiJyMWMzY3NjU0JyYHMhcWFAYjIiY1NDYBJGmIPT9nP2IbBAEvMVN+F1Adx3hIQz9Cf0otLF5FS1dZAtiLamdBRAE+Nhp4UFN6vwFvbKqmWmBFMzCVYF1LTmIAAAEAPgAAAhoC2AAdAAABIgYHMzY3NhcyFhUUBwYHBgcGFSE1ITY3Njc2NCYBNmyFAVMBKidKRk43HFRxKkcB3P6JFIhvJUaAAtiPeF8wMwFHQkU7HTxOMU9iSUhcTCdLu3IAAwAq//ICLgLYAB8ALAA4AAABIgcGFRQXFhcVBgcGFRQWMjc2NTQnJic1Njc2NTQnJgcyFxYUBwYiJyY0NzYTMhcWFAcGIiY0NzYBLHA/OhscOTgnKob3RUIqJzg3Hhs6P3BLLCUhKKcnIiYqTVYwKysvrlosLgLYOjVOOScqFAIOMDNFX3Q7OV9FMzAOAhQqJzlONTpDJyFrIicnImshJ/7DKyeAJypRgCcrAAIAMv/yAiYC2QAMABkAAAEmBwYQFxYgNzYQJyYHMhcWFAcGIicmNDc2ASyBQDk5QAEAQjk5Qn9gKh8fKsAqHh4qAtgBcmD+vGBxcWABRGByR2dI+kpmZkr6SGcAAgAz//ICJgLZABsAKAAAASIHBhUUFxYXNjY0JiMiBwYHIyc0NzYXNhczJgM2FxYUBwYHIicmNDYBNnlHQz5CgmmIfWY/MDIbBAEvMFR8GFEeyUktLC0tSEotLV4C2HBrq6NcYAEBi9KDHx44GnpOVAEBe8D+tgEwLZgzMAEzMJZfAAEAbwAAAWkCygAJAAABBgYHFTY3ETMRASkjZjFlQ1ICyig+DlIeRP2aAsoAAQAz//ICJgLYACsAAAEiBwYHMzY2FzYXFhQGIyMVMzYWFAcGIyYnJicjFhcWFzI2NTQnJic2NTQmATNmP0IKUQdSSEYnJUtINzpLUysuTUMtNQNTCUxAZm+JJCE/dX0C2Do6aEhOAQEkIXhBQAFIfyosASQsVHg/MwF9YT8qKhMoeFpoAAABADP/8gIlAsoAJAAAEwMzNjc2MzYWFRQGIyInJicjFhcWMzI3NjU0JiMmBwYHIzchNWkmThYqKDNOWmJLQiswBlEHS0JfakhNf2YxKi8eBBgBXALK/nYrFRYBXlZLYCAkRGI5M0FFbHOCARISJO9JAAABAEIAAAIXAsoABgAAExUhATMBNUIBgf72VwEHAspL/YECh0MAAAAAAAASAN4AAQAAAAAAAAAXAAAAAQAAAAAAAQAMABcAAQAAAAAAAgAHACMAAQAAAAAAAwAUACoAAQAAAAAABAAUACoAAQAAAAAABQALAD4AAQAAAAAABgAUACoAAQAAAAAACgArAEkAAQAAAAAACwATAHQAAwABBAkAAAAuAIcAAwABBAkAAQAYALUAAwABBAkAAgAOAM0AAwABBAkAAwAoANsAAwABBAkABAAoANsAAwABBAkABQAWAQMAAwABBAkABgAoANsAAwABBAkACgBWARkAAwABBAkACwAmAW9DcmVhdGVkIGJ5IGZvbnQtY2Fycmllci5QaW5nRmFuZyBTQ1JlZ3VsYXIuUGluZ0ZhbmctU0MtUmVndWxhclZlcnNpb24gMS4wR2VuZXJhdGVkIGJ5IHN2ZzJ0dGYgZnJvbSBGb250ZWxsbyBwcm9qZWN0Lmh0dHA6Ly9mb250ZWxsby5jb20AQwByAGUAYQB0AGUAZAAgAGIAeQAgAGYAbwBuAHQALQBjAGEAcgByAGkAZQByAC4AUABpAG4AZwBGAGEAbgBnACAAUwBDAFIAZQBnAHUAbABhAHIALgBQAGkAbgBnAEYAYQBuAGcALQBTAEMALQBSAGUAZwB1AGwAYQByAFYAZQByAHMAaQBvAG4AIAAxAC4AMABHAGUAbgBlAHIAYQB0AGUAZAAgAGIAeQAgAHMAdgBnADIAdAB0AGYAIABmAHIAbwBtACAARgBvAG4AdABlAGwAbABvACAAcAByAG8AagBlAGMAdAAuAGgAdAB0AHAAOgAvAC8AZgBvAG4AdABlAGwAbABvAC4AYwBvAG0AAAIAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAsACwAAAQUBCgEDAQkBCwEHAQIBBAEGAQgHdW5pYTQ5Mgd1bmliOTEzB3VuaWIzMTcHdW5pYzU2Mwd1bmljODMxB3VuaWM2ODIHdW5pYTQ1Mgd1bmljNjg3B3VuaWEzOTQHdW5pYjYzOQ==",
+    "status": "1",
+    "state": "success",
+    "data": [
+        {
+            "value": "&#xc831 &#xb639 &#xa492 &#xb317 "
+        },
+        {
+            "value": "&#xa452 &#xb913 &#xb913 &#xb639 "
+        },
+        {
+            "value": "&#xa492 &#xb913 &#xa394 &#xb913 "
+        },
+        {
+            "value": "&#xb317 &#xc831 &#xb317 &#xa394 "
+        },
+        {
+            "value": "&#xc687 &#xc831 &#xc687 &#xa492 "
+        },
+        {
+            "value": "&#xa394 &#xc563 &#xa492 &#xb639 "
+        },
+        {
+            "value": "&#xc687 &#xc563 &#xa492 &#xa394 "
+        },
+        {
+            "value": "&#xa452 &#xa452 &#xb639 &#xa452 "
+        },
+        {
+            "value": "&#xa394 &#xb639 &#xb639 &#xb639 "
+        },
+        {
+            "value": "&#xb317 &#xc831 &#xc682 &#xa492 "
+        }
+    ]
+}
+
+
+def calculate(body: dict, b64_data: str = None):
+    font_mp = {}
+    if not b64_data:
+        b64_data = body.get('woff')
+    font = b642font(b64_data)
+    font_mp = font.getBestCmap()
+    extraNames = font.tables['post'].extraNames
+    extraNamesMap = {v: i + 1 for i, v in enumerate(extraNames)}
+
+    def get_one(char: str):
+        # 字符转16进制
+        s = char.replace('&#', '0')
+        return int(s, 16)
+
+    def get_glyph(num: int) -> str:
+        font_n = font_mp.get(num)  # 通过码获取到字形name
+        font_v = extraNamesMap.get(font_n)
+        if font_v == 10:
+            font_v = 0
+        return font_v.__str__()
+
+    datas = body.get('data')
+    nums = []
+    for data in datas:
+        value = data.get('value').strip()
+        group = [get_one(char) for char in value.split(' ')]
+        X = ''.join([get_glyph(num) for num in group])
+        nums.append(int(X))
+    sum_num = sum(nums)
+    logger.debug('%s -> %s' % (nums, sum_num))
+    return sum_num
+
+
+if __name__ == '__main__':
+    # f = read_font()
+    # print(f)
+    print(calculate(RESPONSE_BODY))
