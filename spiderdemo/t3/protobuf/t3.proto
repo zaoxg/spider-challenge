@@ -1,0 +1,19 @@
+syntax = "proto3";
+package authentication;
+message ChallengeRequest {
+  int32 page = 1;
+  string signature = 2;
+  int64 timestamp = 3;
+  string challengetype = 4;
+}
+message ChallengeResponse {
+  repeated NumberData numbers = 1;
+  int32 total_pages = 2;
+  int32 current_page = 3;
+  int64 timestamp = 4;
+  string signature = 5;
+}
+message NumberData {
+  int32 id = 1;
+  int32 value = 2;
+}
