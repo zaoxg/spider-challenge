@@ -121,11 +121,17 @@ class Stitch:
         pointYEnd = pointYStart + self.part_height
         canvas[pointYStart:pointYEnd, pointXStart:pointXEnd] = block
 
-    def changeLocation(self):
+    def changeLocation(self, locations, shard_list, shard_location):
         """
         交换位置
+        [1, 2, 3, 4, 5, 6, 7, 8] -> [1, 6, 3, 4, 5, 2, 7, 8]
         :return:
         """
+        locations = [1, 6, 3, 4, 5, 2, 7, 8]
+        final_matrix = np.zeros_like(self.cv_img)
+        for loc in locations:
+            new_img = self.imgRotate(shard_list[loc], -90 * c[loc])
+            self.fillLocation(canvas=final_matrix, block=new_img, location=shard_location[loc])
 
     def imgRotate(self, img: cv2.typing.MatLike, angle: int = -90):
         """
@@ -149,6 +155,11 @@ class Stitch:
         return rotated
 
     def getCombination(self, elements: list):
+        """
+        获取到可能的组合
+        :param elements:
+        :return:
+        """
         shardSize = self.rowSize * self.colSize
         # 生成所有次数组合
         times_combinations = list(itertools.product(range(4), repeat=shardSize))
@@ -177,6 +188,7 @@ class Stitch:
         # do()
         shard_list, shard_location = self.cutting(part_height=part_height, part_width=part_width)
         final_matrix = np.zeros_like(self.cv_img)
+
         c = {1: 2, 2: 0, 3: 1, 4: 2}
         for loc in shard_location:
             new_img = self.imgRotate(shard_list[loc], -90 * c[loc])
